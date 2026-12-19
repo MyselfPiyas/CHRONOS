@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from dateutil import parser as date_parser
 from dateutil.tz import datetime_ambiguous, gettz
 
 
@@ -103,9 +102,15 @@ class TimestampNormalizationEngine:
         return self._finish(text, parsed, date_format, config)
 
     def _normalize_date_text(self, text: str, config: SourceTimeConfig, label: str) -> NormalizedTimestamp:
+        # `datetime.fromisoformat` accepts ISO 8601 offsets (`+05:30`, `+00:00`)
+        # and fractional seconds.  Python's parser does not accept the ISO `Z`
+        # designator directly on all supported runtimes, so translate only that
+        # designator to its equivalent explicit UTC offset.  Do not strip or
+        # replace any other part of the evidence value.
+        iso_text = f"{text[:-1]}+00:00" if text.endswith("Z") else text
         try:
-            parsed = date_parser.isoparse(text)
-        except (ValueError, TypeError, date_parser.ParserError):
+            parsed = datetime.fromisoformat(iso_text)
+        except (ValueError, TypeError):
             return NormalizedTimestamp(text, None, config.timezone, label, "invalid", "none", warning="Invalid ISO 8601 timestamp")
         return self._finish(text, parsed, label, config)
 
@@ -124,6 +129,11 @@ class TimestampNormalizationEngine:
                 return NormalizedTimestamp(original, None, config.timezone, label, "ambiguous_timezone", "low", "Local time occurs twice because of a timezone transition")
             original_timezone = config.timezone
         else:
-            original_timezone = str(parsed.tzinfo)
+            original_text = str(original).strip()
+            if original_text.endswith("Z"):
+                original_timezone = "UTC"
+            else:
+                offset_match = re.search(r"([+-]\d{2}:?\d{2})$", original_text)
+                original_timezone = offset_match.group(1) if offset_match else str(parsed.tzinfo)
         return NormalizedTimestamp(original, parsed.astimezone(timezone.utc), original_timezone, label, "normalized", "high")
 
