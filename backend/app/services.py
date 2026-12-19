@@ -95,9 +95,9 @@ def create_note(
     return entry
 
 
-def create_case(name: str, description: str | None) -> Case:
+def create_case(name: str, description: str | None, owner_id: str) -> Case:
     now = datetime.now(timezone.utc)
-    case = Case(case_id=uuid.uuid4().hex, name=name.strip(), description=description, created_at=now, updated_at=now)
+    case = Case(case_id=uuid.uuid4().hex, owner_id=owner_id, name=name.strip(), description=description, created_at=now, updated_at=now)
     store.set_json(key("case", case.case_id), case.model_dump(mode="json"))
     case_ids = store.get_json("chronos:cases") or []
     case_ids.append(case.case_id)
@@ -106,11 +106,11 @@ def create_case(name: str, description: str | None) -> Case:
     return case
 
 
-def list_cases() -> list[Case]:
+def list_cases(owner_id: str) -> list[Case]:
     result = []
     for case_id in store.get_json("chronos:cases") or []:
         value = store.get_json(key("case", case_id))
-        if value:
+        if value and value.get("owner_id") == owner_id:
             result.append(Case.model_validate(value))
     return sorted(result, key=lambda item: item.created_at, reverse=True)
 
@@ -272,7 +272,8 @@ def verify_integrity(case_id: str) -> dict[str, Any]:
     }
 
 
-def load_demo_case(dataset: str = "checkpoint4") -> dict[str, Any]:
+def load_demo_case(dataset: str = "checkpoint4", owner_id: str | None = None) -> dict[str, Any]:
+    owner_id = owner_id or store.get_json("chronos:test_owner_id") or "system"
     base_dir = Path(__file__).resolve().parent.parent / "synthetic_data"
     if dataset == "baseline":
         name = "Demo — Multi-Source Access & Auth Logs"
@@ -291,7 +292,7 @@ def load_demo_case(dataset: str = "checkpoint4") -> dict[str, Any]:
             (cp4_dir / "server_events.json", "UTC", None),
         ]
 
-    case = create_case(name, description)
+    case = create_case(name, description, owner_id)
     accepted_files = 0
     created_events = 0
     warnings: list[str] = []

@@ -64,6 +64,23 @@ def not_found(exc: CaseNotFound) -> HTTPException:
     return HTTPException(status_code=404, detail=f"Case not found: {exc}")
 
 
+def require_user(authorization: str | None) -> AuthUser:
+    user = get_session_user(_extract_bearer(authorization))
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return AuthUser.model_validate(user)
+
+
+def require_owned_case(case_id: str, user: AuthUser) -> Case:
+    try:
+        case = get_case(case_id)
+    except CaseNotFound as exc:
+        raise not_found(exc) from exc
+    if case.owner_id != user.user_id:
+        raise HTTPException(status_code=404, detail="Case not found")
+    return case
+
+
 @router.get("/health")
 def health() -> dict[str, str | bool]:
     redis_ok = store.configured
@@ -81,25 +98,28 @@ def health() -> dict[str, str | bool]:
 
 
 @router.post("/cases", response_model=Case, status_code=status.HTTP_201_CREATED)
-def create_case_route(payload: CaseCreate) -> Case:
+def create_case_route(payload: CaseCreate, authorization: Annotated[str | None, Header()] = None) -> Case:
+    user = require_user(authorization)
     try:
-        return create_case(payload.name, payload.description)
+        return create_case(payload.name, payload.description, user.user_id)
     except StorageUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("/cases", response_model=list[Case])
-def list_cases_route() -> list[Case]:
+def list_cases_route(authorization: Annotated[str | None, Header()] = None) -> list[Case]:
+    user = require_user(authorization)
     try:
-        return list_cases()
+        return list_cases(user.user_id)
     except StorageUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("/cases/{case_id}", response_model=Case)
-def get_case_route(case_id: str) -> Case:
+def get_case_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> Case:
+    user = require_user(authorization)
     try:
-        return get_case(case_id)
+        return require_owned_case(case_id, user)
     except CaseNotFound as exc:
         raise not_found(exc) from exc
 
@@ -109,11 +129,10 @@ async def upload_route(
     case_id: str,
     files: Annotated[list[UploadFile], File(...)],
     source_timezones: Annotated[str | None, Form()] = None,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> UploadResult:
-    try:
-        get_case(case_id)
-    except CaseNotFound as exc:
-        raise not_found(exc) from exc
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         timezone_map = json.loads(source_timezones) if source_timezones else {}
         if not isinstance(timezone_map, dict):
@@ -157,7 +176,9 @@ async def upload_route(
 
 
 @router.get("/cases/{case_id}/events", response_model=list[Event])
-def events_route(case_id: str) -> list[Event]:
+def events_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> list[Event]:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return get_events(case_id)
     except CaseNotFound as exc:
@@ -165,7 +186,9 @@ def events_route(case_id: str) -> list[Event]:
 
 
 @router.post("/cases/{case_id}/reconstruct")
-def reconstruct_route(case_id: str) -> dict:
+def reconstruct_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> dict:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return reconstruct(case_id)
     except CaseNotFound as exc:
@@ -173,7 +196,9 @@ def reconstruct_route(case_id: str) -> dict:
 
 
 @router.get("/cases/{case_id}/analysis")
-def analysis_route(case_id: str) -> dict:
+def analysis_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> dict:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     from app.services import get_analysis
 
     try:
@@ -183,7 +208,9 @@ def analysis_route(case_id: str) -> dict:
 
 
 @router.get("/cases/{case_id}/timeline", response_model=TimelineResponse)
-def timeline_route(case_id: str) -> TimelineResponse:
+def timeline_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> TimelineResponse:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return TimelineResponse.model_validate(timeline(case_id))
     except CaseNotFound as exc:
@@ -191,7 +218,9 @@ def timeline_route(case_id: str) -> TimelineResponse:
 
 
 @router.post("/cases/{case_id}/verify-integrity", response_model=IntegrityResponse)
-def integrity_route(case_id: str) -> IntegrityResponse:
+def integrity_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> IntegrityResponse:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return IntegrityResponse.model_validate(verify_integrity(case_id))
     except CaseNotFound as exc:
@@ -199,7 +228,9 @@ def integrity_route(case_id: str) -> IntegrityResponse:
 
 
 @router.get("/cases/{case_id}/audit")
-def audit_route(case_id: str) -> dict:
+def audit_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> dict:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return {"case_id": case_id, "audit_history": get_audit_history(case_id)}
     except CaseNotFound as exc:
@@ -207,7 +238,9 @@ def audit_route(case_id: str) -> dict:
 
 
 @router.get("/cases/{case_id}/notes", response_model=list[Note])
-def list_notes_route(case_id: str) -> list[Note]:
+def list_notes_route(case_id: str, authorization: Annotated[str | None, Header()] = None) -> list[Note]:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return [Note.model_validate(item) for item in list_notes(case_id)]
     except CaseNotFound as exc:
@@ -215,7 +248,9 @@ def list_notes_route(case_id: str) -> list[Note]:
 
 
 @router.post("/cases/{case_id}/notes", response_model=Note, status_code=status.HTTP_201_CREATED)
-def create_note_route(case_id: str, payload: NoteCreate) -> Note:
+def create_note_route(case_id: str, payload: NoteCreate, authorization: Annotated[str | None, Header()] = None) -> Note:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         created = create_note(
             case_id=case_id,
@@ -233,10 +268,11 @@ def create_note_route(case_id: str, payload: NoteCreate) -> Note:
 
 
 @router.post("/demo/load", status_code=status.HTTP_201_CREATED)
-def demo_load_route(payload: DemoLoadRequest | None = None) -> dict:
+def demo_load_route(payload: DemoLoadRequest | None = None, authorization: Annotated[str | None, Header()] = None) -> dict:
+    user = require_user(authorization)
     dataset = payload.dataset if payload else "checkpoint4"
     try:
-        return load_demo_case(dataset)
+        return load_demo_case(dataset, user.user_id)
     except (ValueError, StorageUnavailable) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -274,11 +310,7 @@ def auth_login_route(payload: LoginRequest) -> AuthResponse:
 
 @router.get("/auth/me", response_model=AuthUser)
 def auth_me_route(authorization: Annotated[str | None, Header()] = None) -> AuthUser:
-    token = _extract_bearer(authorization)
-    user = get_session_user(token)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    return AuthUser.model_validate(user)
+    return require_user(authorization)
 
 
 @router.post("/auth/logout")
@@ -453,7 +485,9 @@ def ai_status_route() -> AIStatusResponse:
 
 
 @router.post("/cases/{case_id}/assistant/query", response_model=AssistantQueryResponse)
-def assistant_query_route(case_id: str, payload: AssistantQueryRequest) -> AssistantQueryResponse:
+def assistant_query_route(case_id: str, payload: AssistantQueryRequest, authorization: Annotated[str | None, Header()] = None) -> AssistantQueryResponse:
+    user = require_user(authorization)
+    require_owned_case(case_id, user)
     try:
         return query_assistant(case_id, payload)
     except CaseNotFound as exc:

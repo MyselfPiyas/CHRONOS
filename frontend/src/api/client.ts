@@ -18,7 +18,19 @@ import type {
   UploadResult,
 } from './types';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api';
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
+const deployedApiBase = window.location.hostname === 'chronos-frontend-wmbr.onrender.com'
+  ? 'https://chronos-srwe.onrender.com/api'
+  : '/api';
+const API_BASE = configuredApiBase || deployedApiBase;
+
+function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem('chronos_session_token') || sessionStorage.getItem('chronos_session_token');
+  } catch {
+    return null;
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -32,10 +44,12 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
+    const token = getStoredToken();
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init?.headers,
       },
     });
@@ -111,6 +125,8 @@ export const api = {
 
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE}/cases/${encodeURIComponent(caseId)}/upload`);
+      const token = getStoredToken();
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && onProgress) {

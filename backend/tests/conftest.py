@@ -14,5 +14,18 @@ def reset_store():
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    client = TestClient(app)
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Test Investigator",
+            "email": "investigator@example.test",
+            "password": "TestPass123!",
+            "remember": True,
+        },
+    )
+    token = response.json()["token"]
+    store.set_json("chronos:test_owner_id", response.json()["user"]["user_id"])
+    client.headers.update({"Authorization": f"Bearer {token}"})
+    return client
 

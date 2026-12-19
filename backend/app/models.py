@@ -11,6 +11,7 @@ class CaseCreate(BaseModel):
 
 class Case(BaseModel):
     case_id: str
+    owner_id: str
     name: str
     description: str | None = None
     created_at: datetime
