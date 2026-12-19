@@ -31,6 +31,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (name: string, email: string, password: string, remember: boolean) => Promise<void>;
+  acceptToken: (token: string, remember?: boolean) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -75,6 +76,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
   }, []);
 
+  const acceptToken = useCallback(async (incomingToken: string, remember = true) => {
+    const u = await api.me(incomingToken);
+    writeStoredToken(incomingToken, remember);
+    setToken(incomingToken);
+    setUser(u);
+  }, []);
+
   const logout = useCallback(async () => {
     const current = readStoredToken();
     if (current) {
@@ -90,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, acceptToken, logout }}>
       {children}
     </AuthContext.Provider>
   );

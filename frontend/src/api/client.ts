@@ -201,4 +201,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getOAuthProviders: () => request<{ google: boolean; github: boolean }>('/auth/oauth/providers'),
+
+  getOAuthStartUrl: (provider: 'google' | 'github', redirectTo = '/dashboard') =>
+    `${API_BASE}/auth/oauth/${provider}/start?redirect_to=${encodeURIComponent(redirectTo)}`,
 };
