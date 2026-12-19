@@ -188,3 +188,35 @@ export interface AuthResponse {
   token: string;
   user: AuthUser;
 }
+
+export interface AIStatusResponse {
+  enabled: boolean;
+  provider: string;
+  available: boolean;
+  model: string | null;
+}
+
+export interface AssistantQueryRequest {
+  question: string;
+  event_ids?: string[];
+  source_filenames?: string[];
+  max_results?: number;
+}
+
+export interface AssistantEvidenceReference {
+  event_id: string;
+  source_filename: string;
+  record_number: number;
+  reason: string;
+}
+
+export interface AssistantQueryResponse {
+  case_id: string;
+  question: string;
+  answer: string;
+  evidence_references: AssistantEvidenceReference[];
+  limitations: string[];
+  confidence: 'low' | 'medium' | 'high';
+  ai_generated: boolean;
+  provider: string;
+}

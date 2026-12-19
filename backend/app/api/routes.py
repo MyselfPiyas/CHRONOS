@@ -4,6 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile, status
 
+from app.assistant import get_ai_status, query_assistant
+from app.assistant.models import (
+    AIStatusResponse,
+    AssistantQueryRequest,
+    AssistantQueryResponse,
+)
 from app.auth import get_session_user, login_user, logout_session, register_user
 from app.errors import CaseNotFound, StorageUnavailable
 from app.models import (
@@ -268,4 +274,19 @@ def auth_logout_route(authorization: Annotated[str | None, Header()] = None) -> 
     token = _extract_bearer(authorization)
     logout_session(token)
     return {"ok": True}
+
+
+@router.get("/ai/status", response_model=AIStatusResponse)
+def ai_status_route() -> AIStatusResponse:
+    return get_ai_status()
+
+
+@router.post("/cases/{case_id}/assistant/query", response_model=AssistantQueryResponse)
+def assistant_query_route(case_id: str, payload: AssistantQueryRequest) -> AssistantQueryResponse:
+    try:
+        return query_assistant(case_id, payload)
+    except CaseNotFound as exc:
+        raise not_found(exc) from exc
+    except StorageUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 

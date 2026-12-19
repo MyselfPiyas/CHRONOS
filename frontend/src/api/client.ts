@@ -1,5 +1,8 @@
 import type {
+  AIStatusResponse,
   AnalysisResponse,
+  AssistantQueryRequest,
+  AssistantQueryResponse,
   AuditHistoryResponse,
   AuthResponse,
   AuthUser,
@@ -189,5 +192,13 @@ export const api = {
     request<{ ok: boolean }>('/auth/logout', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+    }),
+
+  getAiStatus: () => request<AIStatusResponse>('/ai/status'),
+
+  queryAssistant: (caseId: string, payload: AssistantQueryRequest) =>
+    request<AssistantQueryResponse>(`/cases/${caseId}/assistant/query`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 };

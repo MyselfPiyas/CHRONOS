@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bot,
   Filter,
   Loader2,
   Maximize2,
@@ -25,6 +26,7 @@ import {
 import { api } from '../api/client';
 import type { AnalysisResponse, ForensicEvent } from '../api/types';
 import { EventInspector } from '../components/EventInspector';
+import { InvestigationAssistantPanel } from '../components/InvestigationAssistantPanel';
 import { EmptyState, ErrorBanner, LoadingView, NoCaseSelected } from '../components/StateViews';
 import { TimestampStatusBadge } from '../components/StatusBadge';
 import { useCases } from '../context/CaseContext';
@@ -51,6 +53,7 @@ export function TimelinePage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const timelineRef = useRef<HTMLDivElement>(null);
   const timelineInstance = useRef<Timeline | null>(null);
@@ -268,6 +271,14 @@ export function TimelinePage() {
             Investigation Replay
           </Link>
           <button
+            type="button"
+            onClick={() => setAssistantOpen((prev) => !prev)}
+            className="btn-secondary py-2 text-xs"
+          >
+            <Bot className="h-3.5 w-3.5 text-cyan-400" />
+            {assistantOpen ? 'Hide Assistant' : 'Assistant'}
+          </button>
+          <button
             onClick={handleReconstruct}
             disabled={reconstructing}
             className="btn-primary py-2 text-xs"
@@ -283,6 +294,15 @@ export function TimelinePage() {
       </div>
 
       {error && <ErrorBanner message={error} onRetry={fetchData} />}
+
+      {assistantOpen && activeCase && (
+        <InvestigationAssistantPanel
+          caseId={activeCase.case_id}
+          selectedEventId={selectedEventId}
+          onSelectEvent={(eventId) => setSelectedEventId(eventId)}
+          onClose={() => setAssistantOpen(false)}
+        />
+      )}
 
       {/* Filter Bar */}
       <div className="panel grid grid-cols-1 gap-3 p-4 md:grid-cols-2 lg:grid-cols-5">

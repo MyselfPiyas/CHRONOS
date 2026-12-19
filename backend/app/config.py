@@ -11,6 +11,14 @@ class Settings(BaseSettings):
     max_total_upload_size_mb: int = 50
     allowed_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
+    # Optional free cloud-hosted AI investigation assistant (Google Gemini or NVIDIA NIM)
+    chronos_ai_enabled: bool = False
+    cloud_ai_provider: str = "gemini"
+    cloud_ai_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    cloud_ai_api_key: str | None = None
+    cloud_ai_model: str = "gemini-2.0-flash"
+    chronos_ai_timeout_seconds: float = 30.0
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property
