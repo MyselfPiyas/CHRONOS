@@ -9,7 +9,12 @@ class Settings(BaseSettings):
     redis_ttl_seconds: int = 604800
     max_upload_size_mb: int = 10
     max_total_upload_size_mb: int = 50
-    allowed_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    allowed_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ]
 
     # Optional free cloud-hosted AI investigation assistant (Google Gemini or NVIDIA NIM)
     chronos_ai_enabled: bool = False
