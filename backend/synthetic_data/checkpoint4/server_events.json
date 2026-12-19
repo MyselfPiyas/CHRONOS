@@ -1,0 +1,12 @@
+[
+  {"timestamp": "2026-12-19T09:05:30Z", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "access_granted", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:06:30Z", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "file_download", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:07:30Z", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "file_opened", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19 09:08:30", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "file_copied", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": 1766135400, "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "audit_recorded", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": 1766135460000, "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "file_download", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:12:30+00:00", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "permission_checked", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:13:30Z", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "archive_accessed", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:14:30Z", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "file_download", "device_id": "device-77", "session_id": "sess-chronos-01"},
+  {"timestamp": "12/19/2026 09:16:30", "account_id": "acct-001", "source_ip": "10.0.0.8", "action": "session_closed", "device_id": "device-77", "session_id": "sess-chronos-01"}
+]

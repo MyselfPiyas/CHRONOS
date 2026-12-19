@@ -1,0 +1,6 @@
+event_time,user,source_ip,action
+2026-12-19T09:30:00+05:30,analyst,10.0.0.10,login_success
+2026-12-19 09:35:12,analyst,10.0.0.10,case_opened
+1766121000,admin,10.0.0.25,privilege_change
+invalid,unknown,10.0.0.25,failed_login
+

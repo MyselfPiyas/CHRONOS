@@ -1,0 +1,12 @@
+[
+  {"timestamp": "2026-12-19T09:05:00Z", "username": "alice", "ip": "10.0.0.8", "event": "email_sent", "session_id": "sess-chronos-01"},
+  {"timestamp": "12/19/2026 09:06:00", "username": "alice", "ip": "10.0.0.8", "event": "email_opened", "session_id": "sess-chronos-01"},
+  {"timestamp": "19/12/2026 14:07:00", "username": "alice", "ip": "10.0.0.8", "event": "attachment_previewed", "session_id": "sess-chronos-01"},
+  {"timestamp": 1766135400, "username": "alice", "ip": "10.0.0.8", "event": "email_forwarded", "session_id": "sess-chronos-01"},
+  {"timestamp": 1766135460000, "username": "alice", "ip": "10.0.0.8", "event": "link_clicked", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:12:00+00:00", "username": "alice", "ip": "10.0.0.8", "event": "reply_sent", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19 09:13:00", "username": "alice", "ip": "10.0.0.8", "event": "mailbox_search", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:14:00Z", "username": "alice", "ip": "10.0.0.8", "event": "email_archived", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:15:00Z", "username": "alice", "ip": "10.0.0.8", "event": "email_deleted", "session_id": "sess-chronos-01"},
+  {"timestamp": "2026-12-19T09:16:00Z", "username": "alice", "ip": "10.0.0.8", "event": "mailbox_logout", "session_id": "sess-chronos-01"}
+]

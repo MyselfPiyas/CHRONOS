@@ -1,0 +1,11 @@
+timestamp,user,ip_address,action,session_id
+2026-12-19T09:00:00Z,alice,10.0.0.8,failed_login,sess-chronos-01
+2026-12-19T09:01:00Z,alice,10.0.0.8,failed_login,sess-chronos-01
+19/12/2026 14:02:00,alice,10.0.0.8,failed_login,sess-chronos-01
+2026-12-19 14:03:00,alice,10.0.0.8,login_attempt,sess-chronos-01
+2026-12-19T09:04:00Z,alice,10.0.0.8,login_success,sess-chronos-01
+1766135100,alice,10.0.0.8,token_issued,sess-chronos-01
+1766135160000,alice,10.0.0.8,session_refresh,sess-chronos-01
+12/19/2026 09:06:00,alice,10.0.0.8,login_success,sess-chronos-01
+2026-12-19T09:08:00Z,alice,10.0.0.8,account_view,sess-chronos-01
+2026-12-19T09:10:00Z,alice,10.0.0.8,logout,sess-chronos-01

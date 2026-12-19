@@ -1,0 +1,5 @@
+[
+  {"timestamp": "2026-12-19T04:05:00Z", "user": "analyst", "host": "workstation-1", "event": "login"},
+  {"timestamp": "2026-12-19 10:10:00", "user": "admin", "host": "server-1", "event": "privilege_escalation"},
+  {"timestamp": 1766122200000, "user": "admin", "host": "server-1", "event": "sensitive_access"}
+]
