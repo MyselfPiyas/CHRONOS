@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     cloud_ai_model: str = "gemini-2.0-flash"
     chronos_ai_timeout_seconds: float = 30.0
 
+    # Optional OAuth 2.0 Sign-In (Google & GitHub)
+    frontend_base_url: str = "http://localhost:5173"
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_redirect_uri: str = "http://127.0.0.1:8000/api/auth/oauth/google/callback"
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    github_redirect_uri: str = "http://127.0.0.1:8000/api/auth/oauth/github/callback"
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @property

@@ -1,8 +1,11 @@
 import json
 import logging
 from typing import Annotated
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile, status
+import httpx
+from fastapi import APIRouter, File, Form, Header, HTTPException, Query, UploadFile, status
+from fastapi.responses import RedirectResponse
 
 from app.assistant import get_ai_status, query_assistant
 from app.assistant.models import (
@@ -10,7 +13,16 @@ from app.assistant.models import (
     AssistantQueryRequest,
     AssistantQueryResponse,
 )
-from app.auth import get_session_user, login_user, logout_session, register_user
+from app.auth import (
+    consume_oauth_state,
+    create_oauth_state,
+    get_session_user,
+    login_user,
+    logout_session,
+    oauth_upsert_user,
+    register_user,
+)
+from app.config import get_settings
 from app.errors import CaseNotFound, StorageUnavailable
 from app.models import (
     AuthResponse,
@@ -274,6 +286,165 @@ def auth_logout_route(authorization: Annotated[str | None, Header()] = None) -> 
     token = _extract_bearer(authorization)
     logout_session(token)
     return {"ok": True}
+
+
+def _oauth_error_redirect(message: str) -> RedirectResponse:
+    base = get_settings().frontend_base_url.rstrip("/")
+    return RedirectResponse(url=f"{base}/sign-in?{urlencode({'oauth_error': message})}", status_code=302)
+
+
+@router.get("/auth/oauth/providers")
+def oauth_providers_route() -> dict[str, bool]:
+    s = get_settings()
+    return {
+        "google": bool(s.google_client_id and s.google_client_secret),
+        "github": bool(s.github_client_id and s.github_client_secret),
+    }
+
+
+@router.get("/auth/oauth/{provider}/start")
+def oauth_start_route(provider: str, redirect_to: Annotated[str, Query()] = "/dashboard"):
+    s = get_settings()
+    prov = provider.strip().lower()
+    if prov == "google":
+        if not (s.google_client_id and s.google_client_secret):
+            raise HTTPException(
+                status_code=503,
+                detail="Google OAuth is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env.",
+            )
+        state = create_oauth_state("google", redirect_to)
+        params = {
+            "client_id": s.google_client_id,
+            "redirect_uri": s.google_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+        }
+        return RedirectResponse(
+            url=f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}",
+            status_code=302,
+        )
+
+    if prov == "github":
+        if not (s.github_client_id and s.github_client_secret):
+            raise HTTPException(
+                status_code=503,
+                detail="GitHub OAuth is not configured. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in backend/.env.",
+            )
+        state = create_oauth_state("github", redirect_to)
+        params = {
+            "client_id": s.github_client_id,
+            "redirect_uri": s.github_redirect_uri,
+            "scope": "read:user user:email",
+            "state": state,
+        }
+        return RedirectResponse(
+            url=f"https://github.com/login/oauth/authorize?{urlencode(params)}",
+            status_code=302,
+        )
+
+    raise HTTPException(status_code=404, detail=f"Unsupported OAuth provider: {provider}")
+
+
+@router.get("/auth/oauth/{provider}/callback")
+def oauth_callback_route(
+    provider: str,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    prov = provider.strip().lower()
+    if error:
+        return _oauth_error_redirect(f"{prov.title()} sign-in was cancelled or denied.")
+    if not code or not state:
+        return _oauth_error_redirect("Missing OAuth authorization code or state.")
+
+    redirect_to = consume_oauth_state(state, prov)
+    if redirect_to is None:
+        return _oauth_error_redirect("Invalid or expired OAuth state. Please try again.")
+
+    s = get_settings()
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            if prov == "google":
+                if not (s.google_client_id and s.google_client_secret):
+                    return _oauth_error_redirect("Google OAuth is not configured on the server.")
+                tok_res = client.post(
+                    "https://oauth2.googleapis.com/token",
+                    data={
+                        "code": code,
+                        "client_id": s.google_client_id,
+                        "client_secret": s.google_client_secret,
+                        "redirect_uri": s.google_redirect_uri,
+                        "grant_type": "authorization_code",
+                    },
+                )
+                if tok_res.status_code >= 400:
+                    return _oauth_error_redirect("Failed to exchange Google authorization code.")
+                access_token = tok_res.json().get("access_token")
+                info_res = client.get(
+                    "https://www.googleapis.com/oauth2/v3/userinfo",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                if info_res.status_code >= 400:
+                    return _oauth_error_redirect("Failed to retrieve Google account profile.")
+                profile = info_res.json()
+                email = profile.get("email") or ""
+                name = profile.get("name") or email.split("@")[0]
+
+            elif prov == "github":
+                if not (s.github_client_id and s.github_client_secret):
+                    return _oauth_error_redirect("GitHub OAuth is not configured on the server.")
+                tok_res = client.post(
+                    "https://github.com/login/oauth/access_token",
+                    headers={"Accept": "application/json"},
+                    data={
+                        "client_id": s.github_client_id,
+                        "client_secret": s.github_client_secret,
+                        "code": code,
+                        "redirect_uri": s.github_redirect_uri,
+                    },
+                )
+                if tok_res.status_code >= 400:
+                    return _oauth_error_redirect("Failed to exchange GitHub authorization code.")
+                access_token = tok_res.json().get("access_token")
+                gh_headers = {
+                    "Authorization": f"Bearer {access_token}",
+                    "Accept": "application/vnd.github+json",
+                }
+                user_res = client.get("https://api.github.com/user", headers=gh_headers)
+                if user_res.status_code >= 400:
+                    return _oauth_error_redirect("Failed to retrieve GitHub account profile.")
+                profile = user_res.json()
+                email = profile.get("email") or ""
+                name = profile.get("name") or profile.get("login") or ""
+                if not email:
+                    emails_res = client.get("https://api.github.com/user/emails", headers=gh_headers)
+                    if emails_res.status_code == 200:
+                        items = emails_res.json()
+                        primary = next(
+                            (item for item in items if item.get("primary") and item.get("verified")),
+                            next((item for item in items if item.get("verified")), None),
+                        )
+                        if primary:
+                            email = primary.get("email") or ""
+            else:
+                return _oauth_error_redirect(f"Unsupported OAuth provider: {provider}")
+    except httpx.HTTPError:
+        return _oauth_error_redirect(f"Unable to reach {prov.title()} OAuth service.")
+
+    if not email:
+        return _oauth_error_redirect(f"{prov.title()} did not provide a verified email address.")
+
+    try:
+        auth_result = oauth_upsert_user(prov, email, name, remember=True)
+    except (ValueError, StorageUnavailable) as exc:
+        return _oauth_error_redirect(str(exc))
+
+    base = s.frontend_base_url.rstrip("/")
+    qs = urlencode({"oauth_token": auth_result["token"], "redirect": redirect_to})
+    return RedirectResponse(url=f"{base}/sign-in?{qs}", status_code=302)
 
 
 @router.get("/ai/status", response_model=AIStatusResponse)
