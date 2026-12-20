@@ -17,20 +17,13 @@ import type {
   TimelineResponse,
   UploadResult,
 } from './types';
+import { readStoredToken } from '../auth/session';
 
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '');
 const deployedApiBase = window.location.hostname === 'chronos-frontend-wmbr.onrender.com'
   ? 'https://chronos-srwe.onrender.com/api'
   : '/api';
 const API_BASE = configuredApiBase || deployedApiBase;
-
-function getStoredToken(): string | null {
-  try {
-    return localStorage.getItem('chronos_session_token') || sessionStorage.getItem('chronos_session_token');
-  } catch {
-    return null;
-  }
-}
 
 export class ApiError extends Error {
   status: number;
@@ -44,14 +37,18 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    const token = getStoredToken();
+    const headers = new Headers(init?.headers);
+    const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+    if (!isFormData && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (!headers.has('Authorization')) {
+      const token = readStoredToken();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+    }
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: {
-        ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...init?.headers,
-      },
+      headers,
     });
   } catch {
     throw new ApiError(
@@ -125,7 +122,7 @@ export const api = {
 
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE}/cases/${encodeURIComponent(caseId)}/upload`);
-      const token = getStoredToken();
+      const token = readStoredToken();
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
       xhr.upload.onprogress = (event) => {

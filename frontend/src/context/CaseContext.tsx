@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { useAuth } from './AuthContext';
 import type { CaseSummary, HealthStatus } from '../api/types';
 
 interface CaseContextValue {
@@ -19,6 +20,7 @@ const CaseContext = createContext<CaseContextValue | undefined>(undefined);
 const STORAGE_KEY = 'chronos_active_case_id';
 
 export function CaseProvider({ children }: { children: React.ReactNode }) {
+  const { token, loading: authLoading } = useAuth();
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [activeCaseId, setActiveCaseIdState] = useState<string | null>(() => {
     try {
@@ -91,8 +93,15 @@ export function CaseProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshHealth();
-    refreshCases();
-  }, [refreshHealth, refreshCases]);
+    if (authLoading) return;
+    if (!token) {
+      setCases([]);
+      setLoadingCases(false);
+      setError(null);
+      return;
+    }
+    void refreshCases();
+  }, [authLoading, refreshHealth, refreshCases, token]);
 
   const activeCase = cases.find((c) => c.case_id === activeCaseId) ?? null;
 

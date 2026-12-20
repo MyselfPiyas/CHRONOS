@@ -1,29 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { readStoredToken, writeStoredToken } from '../auth/session';
 import type { AuthUser } from '../api/types';
-
-const TOKEN_KEY = 'chronos_session_token';
-
-function readStoredToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredToken(token: string | null, remember = true) {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(TOKEN_KEY);
-    if (token) {
-      if (remember) localStorage.setItem(TOKEN_KEY, token);
-      else sessionStorage.setItem(TOKEN_KEY, token);
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
 
 interface AuthContextValue {
   user: AuthUser | null;
